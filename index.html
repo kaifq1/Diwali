@@ -1,0 +1,716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Diwali MuSo</title>
+    <style>
+        /* Basic CSS to make the canvas fullscreen and remove scrollbars */
+        body, html {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000; /* Fallback */
+            font-family: 'Inter', sans-serif;
+        }
+
+        /* --- Landing Page Styles --- */
+        #landingPage {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            background: #000;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+            transition: opacity 1s ease-out;
+        }
+
+        #brandName {
+            font-size: clamp(4rem, 20vw, 12rem);
+            font-weight: bold;
+            color: #fff;
+            animation: firework-text 2.5s cubic-bezier(0.250, 0.460, 0.450, 0.940) forwards;
+            animation-delay: 0.5s;
+            opacity: 0;
+            transform: scale(0.2);
+        }
+
+        @keyframes firework-text {
+            0% {
+                transform: scale(0.2);
+                opacity: 0;
+                text-shadow: none;
+            }
+            70% {
+                opacity: 1;
+                text-shadow: 0 0 5px #fff, 0 0 15px #fff, 0 0 25px #ffdd33, 0 0 40px #ffdd33;
+            }
+            100% {
+                transform: scale(1);
+                opacity: 1;
+                text-shadow: 
+                    0 0 5px #fff, 
+                    0 0 10px #fff, 
+                    0 0 20px #fca311, 
+                    0 0 30px #fca311, 
+                    0 0 40px #e85d04, 
+                    0 0 55px #e85d04, 
+                    0 0 75px #d00000;
+            }
+        }
+
+        #startButton {
+            margin-top: 40px;
+            padding: 12px 30px;
+            font-size: 1.2rem;
+            color: white;
+            background: #14213d;
+            border: 2px solid #fca311;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            opacity: 0;
+            animation: fadeInButton 1s ease-in forwards;
+            animation-delay: 2.5s;
+        }
+
+        #startButton:hover {
+            background-color: #fca311;
+            color: #000;
+            box-shadow: 0 0 20px #fca311;
+        }
+        
+        @keyframes fadeInButton {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        /* Hide main content initially */
+        #controls, #fireworksCanvas, #instructions {
+            display: none;
+        }
+
+        /* Style for the canvas element */
+        #fireworksCanvas {
+            display: block;
+            background: radial-gradient(ellipse at bottom, #1b2735 0%, #090a0f 100%);
+        }
+
+        /* Styling for the instruction text */
+        #instructions {
+            position: absolute;
+            top: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            color: rgba(255, 255, 255, 0.7);
+            font-size: 16px;
+            text-align: center;
+            pointer-events: none; /* Allows clicks to go through to the canvas */
+            animation: fadeOut 5s forwards;
+            animation-delay: 3s;
+        }
+
+        /* Animation to fade out the instructions */
+        @keyframes fadeOut {
+            from { opacity: 0.7; }
+            to { opacity: 0; }
+        }
+
+        /* Styling for the new controls panel */
+        #controls {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            background-color: rgba(30, 30, 30, 0.7);
+            padding: 15px;
+            border-radius: 10px;
+            color: white;
+            /* display: flex; set by JS */
+            flex-direction: column;
+            gap: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            width: 280px;
+            border-radius: 30px;
+        }
+
+        .control-group {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 15px;
+        }
+        
+        .control-group label {
+            white-space: nowrap;
+        }
+        
+        .control-group input[type="range"] {
+            width: 120px;
+        }
+        
+        .control-group span {
+            min-width: 30px;
+            text-align: right;
+            font-weight: bold;
+        }
+        
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+        }
+
+        /* Styling for the learning mode info box */
+        #learningInfo {
+            position: absolute;
+            background-color: rgba(30, 30, 30, 0.9);
+            color: white;
+            padding: 15px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            width: 250px;
+            font-size: 14px;
+            opacity: 0;
+            transition: opacity 0.5s ease-in-out;
+            pointer-events: none;
+            transform: translate(-50%, -50%); /* Center on coordinates */
+        }
+        #learningInfo.visible {
+            opacity: 1;
+        }
+        #learningInfo h4 {
+            margin: 0 0 8px 0;
+            font-size: 16px;
+            color: #4ade80; /* A science-y green */
+        }
+        #learningInfo p {
+            margin: 0;
+        }
+        hr {
+            border: none;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+            margin: 10px 0;
+        }
+        
+        /* --- Wish Feature Styles --- */
+        .api-feature-container {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        .api-feature-container label {
+            font-size: 14px;
+        }
+        .api-feature-container input {
+            width: 100%;
+            background-color: rgba(20, 20, 20, 0.5); /* Darker, more transparent */
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            color: white;
+            padding: 10px; /* More padding */
+            border-radius: 8px; /* More rounded */
+            box-sizing: border-box;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            font-size: 14px;
+        }
+        .api-feature-container input::placeholder {
+            color: rgba(255,255,255,0.4);
+        }
+        .api-feature-container input:focus {
+            outline: none;
+            border-color: #fca311;
+            box-shadow: 0 0 10px rgba(252, 163, 17, 0.5);
+        }
+        #wishButton {
+            background-image: linear-gradient(45deg, #fca311 0%, #e85d04 100%);
+            color: #000;
+            border: none;
+            padding: 10px;
+            border-radius: 8px; /* More rounded */
+            cursor: pointer;
+            font-weight: bold;
+            transition: transform 0.2s, box-shadow 0.3s;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 8px; /* More gap */
+            font-size: 14px;
+        }
+        #wishButton:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 15px rgba(252, 163, 17, 0.4);
+        }
+        #wishButton:disabled {
+            background-image: none;
+            background-color: #555;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        .loader {
+            width: 16px;
+            height: 16px;
+            border: 2px solid #fff;
+            border-bottom-color: transparent;
+            border-radius: 50%;
+            display: inline-block;
+            box-sizing: border-box;
+            animation: rotation 1s linear infinite;
+        }
+
+        @keyframes rotation {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        #wishText {
+            position: absolute;
+            color: white;
+            font-size: clamp(1rem, 5vw, 2.5rem);
+            font-weight: bold;
+            text-align: center;
+            max-width: 80%;
+            text-shadow: 0 0 10px #fff, 0 0 20px #fca311, 0 0 30px #fca311;
+            opacity: 0;
+            pointer-events: none;
+            transform: translate(-50%, -50%) scale(0.5);
+            transition: opacity 1s ease-out, transform 1s ease-out;
+        }
+        #wishText.visible {
+            opacity: 1;
+            transform: translate(-50%, -50%) scale(1);
+        }
+
+        /* --- Refresh Button Styles --- */
+        #refreshButton {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            width: 40px;
+            height: 40px;
+            background-color: rgba(30, 30, 30, 0.7);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            transition: background-color 0.3s, transform 0.2s;
+            z-index: 50;
+        }
+        #refreshButton:hover {
+            background-color: rgba(50, 50, 50, 0.9);
+            transform: rotate(90deg);
+        }
+        #refreshButton svg {
+            width: 20px;
+            height: 20px;
+            stroke: #fff;
+        }
+
+    </style>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;700&display=swap" rel="stylesheet">
+</head>
+<body>
+    <!-- Refresh Button -->
+    <div id="refreshButton" title="Restart Animation">
+        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0011.664 0l3.18-3.185m-3.18-3.182l-3.182-3.182a8.25 8.25 0 00-11.664 0l-3.18 3.185" />
+        </svg>
+    </div>
+
+    <!-- Landing Page -->
+    <div id="landingPage">
+        <h1 id="brandName">MuSo</h1>
+        <button id="startButton">Start</button>
+    </div>
+
+    <div id="instructions">Click or Tap to launch a firework</div>
+
+    <!-- New Controls Panel -->
+    <div id="controls">
+        <div class="control-group">
+            <label for="autoLaunch">Auto Launch</label>
+            <input type="checkbox" id="autoLaunch" checked>
+        </div>
+        <div class="control-group">
+            <label for="particleCount">Particles</label>
+            <input type="range" id="particleCount" min="20" max="300" value="100">
+            <span id="particleCountValue">100</span>
+        </div>
+        <div class="control-group">
+            <label for="gravity">Gravity</label>
+            <input type="range" id="gravity" min="0.1" max="3" value="1.5" step="0.1">
+            <span id="gravityValue">1.5</span>
+        </div>
+        <div class="control-group">
+            <label for="trail">Trail Effect</label>
+            <input type="range" id="trail" min="0.05" max="0.5" value="0.1" step="0.01">
+            <span id="trailValue">0.1</span>
+        </div>
+        <hr>
+        <div class="control-group">
+            <label for="learningMode">Learning Mode</label>
+            <input type="checkbox" id="learningMode">
+        </div>
+        <hr>
+        <!-- Wish Feature -->
+        <div class="api-feature-container">
+            <label for="wishInput">Let's write your wish in the stars...</label>
+            <input type="text" id="wishInput" placeholder="Enter a feeling, a dream, a wish...">
+            <button id="wishButton">✨ Submit</button>
+        </div>
+    </div>
+
+    <!-- Info box for learning mode -->
+    <div id="learningInfo"></div>
+
+    <!-- Display for the wish text -->
+    <div id="wishText"></div>
+
+    <canvas id="fireworksCanvas"></canvas>
+
+    <script>
+        const canvas = document.getElementById('fireworksCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Set canvas to full screen
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+
+        let fireworks = [];
+        let particles = [];
+        let stars = [];
+        
+        // --- Control Variables ---
+        let autoLaunch = true;
+        let particleCount = 100;
+        let gravity = 1.5;
+        let trailAlpha = 0.1;
+        let autoLaunchInterval;
+        let learningMode = false;
+        let infoTimeout;
+        let nextWishText = null;
+
+        // --- Data for Learning Mode ---
+        const fireworkElements = [
+            { name: 'Strontium (Sr)', colorName: 'Red', hueRange: [340, 20], pollutionInfo: "Strontium compounds can irritate the lungs. More significantly, they are often mixed with chlorates, which can form harmful perchlorate residues in soil and water." },
+            { name: 'Sodium (Na)', colorName: 'Yellow/Orange', hueRange: [21, 60], pollutionInfo: "While common salt is sodium-based, firework oxidizers mixed with it can create fine, breathable particulate matter that pollutes the air." },
+            { name: 'Barium (Ba)', colorName: 'Green', hueRange: [61, 150], pollutionInfo: "Barium compounds are toxic. Inhaling the smoke is harmful to the respiratory system, and the residue can contaminate water sources." },
+            { name: 'Copper (Cu)', colorName: 'Blue', hueRange: [151, 240], pollutionInfo: "Copper compounds can be toxic, especially to aquatic life. Burning them with chlorine donors can create dioxins, which are persistent environmental pollutants." },
+            { name: 'Strontium (Sr) + Copper (Cu)', colorName: 'Purple', hueRange: [241, 339], pollutionInfo: "This mix releases pollutants from both Copper and Strontium, contributing to air and water contamination." }
+        ];
+
+        // --- UI Element References ---
+        const landingPage = document.getElementById('landingPage');
+        const startButton = document.getElementById('startButton');
+        const controlsPanel = document.getElementById('controls');
+        const instructions = document.getElementById('instructions');
+        const autoLaunchCheckbox = document.getElementById('autoLaunch');
+        const particleCountSlider = document.getElementById('particleCount');
+        const particleCountValue = document.getElementById('particleCountValue');
+        const gravitySlider = document.getElementById('gravity');
+        const gravityValue = document.getElementById('gravityValue');
+        const trailSlider = document.getElementById('trail');
+        const trailValue = document.getElementById('trailValue');
+        const learningModeCheckbox = document.getElementById('learningMode');
+        const learningInfoBox = document.getElementById('learningInfo');
+        const wishInput = document.getElementById('wishInput');
+        const wishButton = document.getElementById('wishButton');
+        const wishTextElement = document.getElementById('wishText');
+        const refreshButton = document.getElementById('refreshButton');
+
+
+        // --- Helper Functions ---
+        function random(min, max) {
+            return Math.random() * (max - min) + min;
+        }
+
+        // --- Starry Background Functions ---
+        function createStars() {
+            stars = []; // Clear existing stars
+            const starCount = window.innerWidth / 8; // Adjust density based on screen width
+            for (let i = 0; i < starCount; i++) {
+                stars.push({
+                    x: Math.random() * canvas.width,
+                    y: Math.random() * canvas.height,
+                    radius: Math.random() * 1.2,
+                    alpha: Math.random() * 0.7 + 0.3 // Make them vary in brightness
+                });
+            }
+        }
+
+        function drawStars() {
+            ctx.save();
+            for (const star of stars) {
+                ctx.beginPath();
+                ctx.arc(star.x, star.y, star.radius, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 255, 255, ${star.alpha})`;
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+
+        // --- Firework Class ---
+        // This represents the initial rocket that flies up
+        class Firework {
+            constructor() {
+                this.x = canvas.width / 2;
+                this.y = canvas.height;
+                this.targetX = random(canvas.width * 0.2, canvas.width * 0.8);
+                this.targetY = random(canvas.height * 0.1, canvas.height * 0.5);
+                this.startX = this.x;
+                this.startY = this.y;
+                const dx = this.targetX - this.x;
+                const dy = this.targetY - this.y;
+                this.distanceToTarget = Math.sqrt(dx * dx + dy * dy);
+                this.distanceTraveled = 0;
+                this.trail = [];
+                this.trailLength = 3;
+                this.hue = random(0, 360);
+            }
+
+            update(index) {
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > this.trailLength) {
+                    this.trail.shift();
+                }
+                const speed = 0.05;
+                this.distanceTraveled += (this.distanceToTarget - this.distanceTraveled) * speed;
+                const progress = this.distanceTraveled / this.distanceToTarget;
+                this.x = this.startX + (this.targetX - this.startX) * progress;
+                this.y = this.startY + (this.targetY - this.startY) * progress;
+                if (this.distanceTraveled >= this.distanceToTarget * 0.95) {
+                    createParticles(this.targetX, this.targetY, this.hue);
+                    fireworks.splice(index, 1);
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                const lastTrailPoint = this.trail[this.trail.length - 1] || {x: this.x, y: this.y};
+                ctx.moveTo(lastTrailPoint.x, lastTrailPoint.y);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = `hsl(${this.hue}, 100%, 70%)`;
+                ctx.stroke();
+            }
+        }
+
+        // --- Particle Class ---
+        // This represents the sparks after the explosion
+        class Particle {
+            constructor(x, y, hue) {
+                this.x = x;
+                this.y = y;
+                this.hue = hue;
+                this.angle = random(0, Math.PI * 2);
+                this.speed = random(1, 10);
+                this.friction = 0.95;
+                this.gravity = gravity;
+                this.alpha = 1;
+                this.decay = random(0.015, 0.03);
+                this.trail = [];
+                this.trailLength = 5;
+            }
+
+            update(index) {
+                this.trail.push({ x: this.x, y: this.y });
+                if (this.trail.length > this.trailLength) {
+                    this.trail.shift();
+                }
+                this.speed *= this.friction;
+                this.x += Math.cos(this.angle) * this.speed;
+                this.y += Math.sin(this.angle) * this.speed + this.gravity;
+                this.alpha -= this.decay;
+                if (this.alpha <= this.decay) {
+                    particles.splice(index, 1);
+                }
+            }
+
+            draw() {
+                ctx.beginPath();
+                const lastTrailPoint = this.trail[this.trail.length - 1] || {x: this.x, y: this.y};
+                ctx.moveTo(lastTrailPoint.x, lastTrailPoint.y);
+                ctx.lineTo(this.x, this.y);
+                ctx.strokeStyle = `hsla(${this.hue}, 100%, 70%, ${this.alpha})`;
+                ctx.stroke();
+            }
+        }
+
+        // --- Main Logic ---
+        function createParticles(x, y, hue) {
+            for (let i = 0; i < particleCount; i++) {
+                particles.push(new Particle(x, y, hue));
+            }
+            if (learningMode) {
+                setTimeout(() => showLearningInfo(x, y, hue), 1200);
+            }
+            if (nextWishText) {
+                displayWish(x, y, nextWishText);
+                nextWishText = null; // Consume the wish
+            }
+        }
+
+        // --- Wish Feature Functions ---
+        function displayWish(x, y, text) {
+            wishTextElement.textContent = text;
+            wishTextElement.style.left = `${x}px`;
+            wishTextElement.style.top = `${y}px`;
+            wishTextElement.classList.add('visible');
+            setTimeout(() => {
+                wishTextElement.classList.remove('visible');
+            }, 6000);
+        }
+
+        function processWish(userWish) {
+            wishButton.disabled = true;
+            wishButton.innerHTML = `<span class="loader"></span> Wishing...`;
+
+            // Simulate a brief moment for the wish to be 'processed'
+            setTimeout(() => {
+                nextWishText = "May your wish light up the sky and come true!";
+                wishInput.value = ''; // Clear input on success
+                
+                wishButton.disabled = false;
+                wishButton.innerHTML = `✨ Submit`;
+            }, 1000); // 1 second delay
+        }
+        
+        // --- Learning Mode Function ---
+        function showLearningInfo(x, y, hue) {
+            clearTimeout(infoTimeout);
+            let elementInfo = fireworkElements.find(el => {
+                if (el.hueRange[0] > el.hueRange[1]) {
+                    return hue >= el.hueRange[0] || hue <= el.hueRange[1];
+                }
+                return hue >= el.hueRange[0] && hue <= el.hueRange[1];
+            }) || { 
+                name: 'Magnesium/Aluminum', 
+                colorName: 'White',
+                pollutionInfo: "These metals create brilliant white sparks but produce very fine metallic particles (PM2.5), a significant air pollutant."
+            };
+            const specificFact = elementInfo.pollutionInfo;
+            learningInfoBox.innerHTML = `<h4>Chemical Emission</h4><p>This <strong>${elementInfo.colorName}</strong> color is produced by heating <strong>${elementInfo.name}</strong>.</p><hr><h4>Pollution Impact</h4><p>${specificFact}</p>`;
+            const canvasRect = canvas.getBoundingClientRect();
+            let infoX = x;
+            let infoY = y + 20;
+            if (infoX - 125 < 0) infoX = 130;
+            if (infoX + 125 > canvasRect.width) infoX = canvasRect.width - 130;
+            if (infoY - 100 < 0) infoY = 100;
+            if (infoY + 100 > canvasRect.height) infoY = canvasRect.height - 100;
+            learningInfoBox.style.left = `${infoX}px`;
+            learningInfoBox.style.top = `${y}px`;
+            learningInfoBox.classList.add('visible');
+            infoTimeout = setTimeout(() => {
+                learningInfoBox.classList.remove('visible');
+            }, 7000);
+        }
+
+        // The main animation loop
+        function animate() {
+            requestAnimationFrame(animate);
+            // The background gradient is now set in CSS, so this just creates the trail effect
+            ctx.fillStyle = `rgba(0, 0, 0, ${trailAlpha})`;
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            
+            drawStars();
+
+            for (let i = fireworks.length - 1; i >= 0; i--) {
+                fireworks[i].draw();
+                fireworks[i].update(i);
+            }
+            for (let i = particles.length - 1; i >= 0; i--) {
+                particles[i].draw();
+                particles[i].update(i);
+            }
+        }
+        
+        // --- Event Listeners ---
+        function launchFirework(e) {
+            const targetX = e.clientX || e.touches[0].clientX;
+            const targetY = e.clientY || e.touches[0].clientY;
+            const firework = new Firework();
+            firework.targetX = targetX;
+            firework.targetY = targetY;
+            fireworks.push(firework);
+        }
+
+        wishButton.addEventListener('click', () => {
+            const userWish = wishInput.value.trim();
+            if (userWish) {
+                processWish(userWish);
+            }
+        });
+
+        refreshButton.addEventListener('click', () => {
+            location.reload();
+        });
+
+        autoLaunchCheckbox.addEventListener('change', (e) => {
+            autoLaunch = e.target.checked;
+            if (autoLaunch) { startAutoLaunch(); } else { clearInterval(autoLaunchInterval); }
+        });
+
+        particleCountSlider.addEventListener('input', (e) => {
+            particleCount = Number(e.target.value);
+            particleCountValue.textContent = particleCount;
+        });
+        
+        gravitySlider.addEventListener('input', (e) => {
+            gravity = Number(e.target.value);
+            gravityValue.textContent = gravity.toFixed(1);
+        });
+        
+        trailSlider.addEventListener('input', (e) => {
+            trailAlpha = Number(e.target.value);
+            trailValue.textContent = trailAlpha.toFixed(2);
+        });
+
+        learningModeCheckbox.addEventListener('change', (e) => {
+            learningMode = e.target.checked;
+            if (!learningMode) {
+                learningInfoBox.classList.remove('visible');
+                clearTimeout(infoTimeout);
+            }
+        });
+
+        canvas.addEventListener('click', launchFirework);
+        canvas.addEventListener('touchstart', launchFirework);
+
+        function startAutoLaunch() {
+             if(autoLaunchInterval) clearInterval(autoLaunchInterval);
+             autoLaunchInterval = setInterval(() => {
+                if(autoLaunch) { fireworks.push(new Firework()); }
+            }, 2000);
+        }
+
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            createStars(); // Regenerate stars for the new size
+        });
+
+        // --- Start Button Logic ---
+        startButton.addEventListener('click', () => {
+            landingPage.style.opacity = '0';
+            setTimeout(() => {
+                landingPage.style.display = 'none';
+                canvas.style.display = 'block';
+                controlsPanel.style.display = 'flex';
+                instructions.style.display = 'block';
+                createStars();
+                animate();
+                startAutoLaunch();
+            }, 1000);
+        });
+
+    </script>
+</body>
+</html>
+
